@@ -282,6 +282,9 @@ details.more[open]>summary{margin-bottom:10px}
 .phr{margin:4px 0 0;font-size:1.3rem;line-height:2.3;font-weight:600}
 .pw{display:inline-flex;flex-direction:column;align-items:center;vertical-align:bottom;line-height:1.15;margin:0 2px;padding:2px 6px 3px;border-radius:10px;background:var(--k-letter-soft)}
 .pwl{font-size:1rem;color:var(--gold);font-weight:700}
+.vword{margin:10px 0 0;padding:8px 0 0;border-top:1px solid var(--line)}
+.vwh{margin:0;font-weight:600}.vwh .he{font-size:1.25rem}
+.vall{margin-top:14px}.phr-all{font-size:1.1rem;line-height:1.6}
 .pwt{font-size:1.15rem}
 .bimg{font-weight:700}
 .build p{margin:4px 0 0}
@@ -679,9 +682,12 @@ function summaries(){
   return CURRENT.elems.filter(e=>!seen.has(e.id)&&seen.add(e.id)).map(e=>{ const F=e.fiche;
     return `- ${e.name} (${e.court}) : ${F?F.phrase+' '+F.points.map(p=>p.t+' : '+p.x).join(' ; '):(e.simple||'')}`; }).join('\n');
 }
+const multi=()=>CURRENT.words.length>1;
+const vlabel=()=>multi()?'Les mots lus comme des phrases':'Le mot lu comme une phrase';
 function structure(){
-  return CURRENT.words.map(w=>w.items.map((it,i)=>{
-    const p=[`${i+1}. lettre ${it.ch}, de nom ${letterName(it)}`];
+  let n=0;
+  return CURRENT.words.map((w,wi)=>(multi()?`Mot ${wi+1} : ${w.full}\n`:'')+w.items.map((it,i)=>{
+    const p=[`${++n}. lettre ${it.ch}, de nom ${letterName(it)}`];
     if(it.isFinal) p.push('forme finale');
     if(it.hatafMark) p.push('voyelle composée '+plainHeb(HATAF[it.hatafMark])+' (שוא + '+NIK[it.hatafMark][1]+')');
     else if(it.niks.length) p.push('voyelle '+it.niks.join(' + '));
@@ -695,12 +701,19 @@ function buildPrompt(forJson){
   const letters=CURRENT.words.map(w=>w.items.map(it=>it.ch).join(' ')).join(' / ');
   const base=`Le livre ראש מילין du Rav Kook (1917) donne à chaque lettre hébraïque (et aux lettres finales, voyelles, signes et couronnes) une idée. Son principe : un mot se lit comme une phrase. Dans une phrase, chaque mot a un sens, et le sens de la phrase vient de la suite de ces mots, dans leur ordre. Dans un mot, c'est pareil avec les lettres : chaque lettre est comme un mot, et la suite des lettres, dans l'ordre, forme une phrase qui dit ce qu'est la chose que le mot nomme.
 
-Mot à lire :
+${multi()?`Expression à lire (${CURRENT.words.length} mots) :
+${raw}
+
+Ses mots et leurs lettres, dans l'ordre (les lettres sont numérotées à la suite sur toute l'expression) :
+${structure()}
+
+Plusieurs mots : lis CHAQUE mot comme une phrase de ses lettres (étapes 1 à 4 pour chaque mot), puis lis l'expression entière comme une phrase de ces mots : de même que les lettres font le mot, les mots font l'expression, dans leur ordre. Dis le sens réel de l'expression entière (pas seulement de chaque mot) et montre comment la suite des phrases des mots dit ce sens.
+`:`Mot à lire :
 ${raw}
 
 Ses lettres, dans l'ordre :
 ${structure()}
-
+`}
 Méthode, à suivre strictement :
 1. Le sens réel : dis d'abord ce que veut dire le mot (celui du dictionnaire). C'est la chose que la phrase des lettres doit décrire.
 2. Le mot de chaque lettre : le nom de la lettre désigne une image (מים : l'eau, בית : la maison…), mais dans la phrase on ne met JAMAIS l'image : on met l'idée que le livre tire de cette image, dite directement, avec des mots que tout le monde comprend sans avoir à deviner. Par exemple, ne pas écrire « l'eau » mais ce que l'eau représente dans le livre (des petites choses qui se rejoignent pour n'en faire qu'une) ; ne pas écrire « la maison » mais ce que la maison représente (ce qui reçoit et donne forme). Choisis, parmi les idées que le livre donne pour la lettre, celle qui à sa place dans la phrase décrit le mieux la chose. Écris-la comme un verbe ou un petit groupe de mots (deux à six mots), utilisable dans une phrase. Prouve-la par quelques mots hébreux recopiés exactement des passages. Les voyelles et les signes précisent le mot de leur lettre. Le résumé de chaque lettre donné plus bas t'aide à trouver l'idée.
@@ -712,11 +725,13 @@ Pas de mots savants, pas de formule vague, pas d'image qui n'est ni dans le livr
   if(forJson) return base+`
 
 Réponds uniquement avec un objet JSON de cette forme :
-{"sens": ["..."], "lettres": [{"lettre": "...", "image": "...", "mot": "...", "source": 0, "citation": "...", "citation_fr": "...", "autres": "..."}], "phrase": "...", "lecture": "..."}
-- "sens" : le ou les sens réels du mot, en français, quelques mots chacun.
+{"sens": ["..."], "lettres": [{"lettre": "...", "image": "...", "mot": "...", "source": 0, "citation": "...", "citation_fr": "...", "autres": "..."}], ${multi()?'"mots": [{"mot": "...", "sens": "...", "phrase": "...", "lecture": "..."}], ':''}"phrase": "...", "lecture": "..."}
+- "sens" : le ou les sens réels ${multi()?"de l'expression entière":'du mot'}, en français, quelques mots chacun.
 - "lettres" : une entrée par lettre, dans l'ordre (${letters}). "lettre" : la lettre telle qu'elle est écrite. "image" : ce que désigne le nom de la lettre, un à trois mots (pour information seulement). "mot" : l'idée de la lettre dite directement, celle qui entre dans la phrase ; jamais l'image. "source" : 0 si l'idée retenue vient du livre du Rav Kook, sinon le numéro du passage d'un autre livre. "citation" : quelques mots hébreux recopiés exactement de ce passage (obligatoire pour chaque lettre). "citation_fr" : la traduction française de cette citation. "autres" : une ou deux phrases simples qui disent ce que les autres livres ajoutent sur cette lettre, avec leurs numéros entre crochets, par exemple [3] ; chaîne vide s'ils n'ajoutent rien.
-- "phrase" : la phrase des lettres. Entoure le mot de chaque lettre ainsi : [1:mot de la 1re lettre], [2:mot de la 2e lettre]… dans l'ordre, et laisse les petits mots de liaison en dehors des crochets. Exemple de forme (pas de contenu) : « [1:...] qui [2:...] et [3:...]. »
-- "lecture" : une ou deux phrases.
+${multi()?`- "mots" : une entrée par mot de l'expression, dans l'ordre (${CURRENT.words.map(w=>w.full).join(' / ')}). "mot" : le mot hébreu. "sens" : son sens réel dans cette expression. "phrase" : la phrase de SES lettres, en entourant le mot de chaque lettre ainsi : [n:mot de la lettre], avec le numéro de la lettre dans la liste ci-dessus (numérotation continue sur toute l'expression : le 2e mot ne recommence pas à 1). "lecture" : une phrase qui dit pourquoi c'est bien ce mot.
+- "phrase" : la phrase de l'expression entière, qui enchaîne les sens des mots dans leur ordre, en français simple (sans crochets).
+- "lecture" : une ou deux phrases qui disent ce que l'expression veut dire et comment la suite de ses mots le dit.`:`- "phrase" : la phrase des lettres. Entoure le mot de chaque lettre ainsi : [1:mot de la 1re lettre], [2:mot de la 2e lettre]… dans l'ordre, et laisse les petits mots de liaison en dehors des crochets. Exemple de forme (pas de contenu) : « [1:...] qui [2:...] et [3:...]. »
+- "lecture" : une ou deux phrases.`}
 
 Résumé de chaque lettre (aide à la lecture, pas le texte du livre) :
 ${summaries()}
@@ -729,7 +744,7 @@ Passages du livre du Rav Kook :
 ${passages()}`;
   return base+`
 
-Présentation : le sens réel du mot ; puis, pour chaque lettre, son mot (avec quelques mots hébreux cités du livre, sur une ligne à part) ; puis la phrase des lettres ; puis sa lecture. Réponds en français.
+Présentation : ${multi()?"le sens réel de l'expression ; puis, pour chaque mot : son sens, le mot de chacune de ses lettres (avec quelques mots hébreux cités du livre, sur une ligne à part), la phrase de ses lettres et sa lecture ; enfin, la lecture de l'expression entière comme une phrase de ses mots":"le sens réel du mot ; puis, pour chaque lettre, son mot (avec quelques mots hébreux cités du livre, sur une ligne à part) ; puis la phrase des lettres ; puis sa lecture"}. Réponds en français.
 
 Ce que disent les autres livres sur chaque lettre (passages numérotés ; à la fin, donne la liste des passages cités avec leur lien) :
 ${otherBooks().text}
@@ -794,27 +809,31 @@ const normCite=t=>plainHeb(t).replace(/[^א-ת]+/g,' ').replace(/[ךםןףץ]/g,
 function citeOk(c,e){ const n=normCite(c||''); if(n.split(' ').length<2) return false; return [e.main,e.brk].some(x=>x&&normCite(x.t).includes(n)); }
 async function renderVerdict(){
   const v=$('#verdict'); if(!v) return;
-  v.innerHTML=`<p class="vlabel">Le mot lu comme une phrase</p><p class="vwait">Chargement…</p>`;
+  v.innerHTML=`<p class="vlabel">${vlabel()}</p><p class="vwait">Chargement…</p>`;
   await loadLetters();
   const sample=await getSample();
   if(!$('#verdict')||v!==$('#verdict')) return;
   if(!sample){ renderShare(v); return; }
   if(CTL) CTL.abort(); CTL=new AbortController(); const my=CTL;
-  v.innerHTML=`<p class="vlabel">Le mot lu comme une phrase</p><p class="vwait">Claude lit les lettres comme une phrase…</p>`;
+  v.innerHTML=`<p class="vlabel">${vlabel()}</p><p class="vwait">Claude lit les lettres comme une phrase…</p>`;
   try{
     const r=await sample.json(buildPrompt(true),{signal:my.signal,modelTier:'complex'});
     if(my!==CTL) return;
     const sens=(Array.isArray(r.sens)?r.sens:[r.sens]).filter(Boolean);
     const items=CURRENT.words.flatMap(w=>w.items), ls=Array.isArray(r.lettres)?r.lettres:[];
     // la phrase des lettres : « [1:mot] qui [2:mot] » → chaque mot de lettre porte sa lettre au-dessus
-    const phrase=String(r.phrase||'').split(/(\[\d+:[^\]]*\])/).map(part=>{
+    const lphr=t=>String(t||'').split(/(\[\d+:[^\]]*\])/).map(part=>{
       const m=part.match(/^\[(\d+):([^\]]*)\]$/); if(!m) return rich(part);
       const k=+m[1]-1, ch=(ls[k]&&ls[k].lettre)||(items[k]&&items[k].ch)||'';
       return `<span class="pw"><span class="he pwl">${esc(ch)}</span><span class="pwt">${rich(m[2])}</span></span>`;
     }).join('');
-    v.innerHTML=`<p class="vlabel">Le mot lu comme une phrase</p>
-      ${sens.length?`<p class="vsens">Sens du mot : ${sens.map(x=>rich(x)).join(' ; ')}</p>`:''}
-      <p class="phr">${phrase}</p>
+    const mots=multi()&&Array.isArray(r.mots)?r.mots:null;
+    v.innerHTML=`<p class="vlabel">${vlabel()}</p>
+      ${sens.length?`<p class="vsens">${multi()?"Sens de l'expression":'Sens du mot'} : ${sens.map(x=>rich(x)).join(' ; ')}</p>`:''}
+      ${mots?mots.map((m,i)=>`<div class="vword"><p class="vwh"><bdi dir="rtl" class="he">${esc(m.mot||(CURRENT.words[i]&&CURRENT.words[i].full)||'')}</bdi>${m.sens?' : '+rich(m.sens):''}</p>
+        <p class="phr">${lphr(m.phrase)}</p>${m.lecture?`<p class="vtext">${rich(m.lecture)}</p>`:''}</div>`).join('')
+        +`<p class="vlabel vall">L'expression entière</p><p class="phr phr-all">${rich(r.phrase)}</p>`
+      :`<p class="phr">${lphr(r.phrase)}</p>`}
       <p class="vtext">${rich(r.lecture)}</p>
       <p class="vnote">Lu par Claude à partir des livres. Touche une lettre pour voir d'où vient son mot.</p>`;
     // détail de chaque lettre, affiché quand on touche la lettre (onglet « Lettre par lettre »)
@@ -836,13 +855,13 @@ async function renderVerdict(){
   }catch(e){
     if(e&&e.code==='cancelled') return;
     if(e&&['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code)){ renderShare(v); return; }
-    v.innerHTML=`<p class="vlabel">Le mot lu comme une phrase</p><p class="vwait">${e&&e.code==='rate_limited'?'Trop de demandes pour le moment. Réessaie dans un instant.':'La lecture n\'a pas pu être obtenue.'}</p><div class="act"><button class="primary" id="v-retry">Réessayer</button></div>`;
+    v.innerHTML=`<p class="vlabel">${vlabel()}</p><p class="vwait">${e&&e.code==='rate_limited'?'Trop de demandes pour le moment. Réessaie dans un instant.':'La lecture n\'a pas pu être obtenue.'}</p><div class="act"><button class="primary" id="v-retry">Réessayer</button></div>`;
     $('#v-retry').onclick=()=>renderVerdict();
   }
 }
 function renderShare(v){
   const on=navigator.onLine;
-  v.innerHTML=`<p class="vlabel">Le mot lu comme une phrase</p>
+  v.innerHTML=`<p class="vlabel">${vlabel()}</p>
     <p class="vwait">${on?'Claude peut lire les lettres comme une phrase : chaque lettre est un mot, et la suite des lettres dit ce qu\'est la chose que le mot nomme.':'Hors ligne : les idées de chaque lettre restent là. Pour la conclusion, il faut internet.'}</p>
     ${on?`<div class="act">${navigator.share?'<button class="primary" id="s-share">Demander à Claude</button><button class="ghost" id="s-copy">Copier la demande</button>':'<button class="primary" id="s-copy">Copier la demande</button><a class="ghost" href="https://claude.ai/new" target="_blank" rel="noopener">Ouvrir Claude</a>'}</div><p class="status" id="synth-st"></p>`:''}`;
   if(!on) return;
